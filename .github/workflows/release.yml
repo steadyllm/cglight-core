@@ -7,6 +7,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的版本号，例如 v4.1.0-cglight.1；留空只编译不发布'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -42,7 +47,7 @@ jobs:
           - { name: hiddify-lib-apple, os: macos-15, target: apple }
     runs-on: ${{ matrix.job.os }}
     env:
-      CODE_VERSION: "-X github.com/hiddify/hiddify-core/v2/hcommon/constants.Version=${{ github.ref_name }}"
+      CODE_VERSION: "-X github.com/hiddify/hiddify-core/v2/hcommon/constants.Version=${{ inputs.tag || github.ref_name }}"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,7 +101,7 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -106,5 +111,6 @@ jobs:
       - run: ls -la dist
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          target_commitish: ${{ github.sha }}
           files: dist/*
