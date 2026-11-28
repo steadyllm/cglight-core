@@ -57,6 +57,12 @@ ios: lib_install
 	cp Info.plist $(BINDIR)/HiddifyCore.xcframework/
 
 
+# cglight：App 用的 Apple 内核，iOS、iOS 模拟器和 macOS 三个切片，模块名 CglightCore。
+apple: lib_install
+	gomobile bind -v -target ios,iossimulator,macos -libname=hiddify-core -tags=$(TAGS),$(IOS_ADD_TAGS) -trimpath -ldflags="$(LDFLAGS)" -o $(BINDIR)/CglightCore.xcframework github.com/sagernet/sing-box/experimental/libbox ./platform/mobile
+	cp Info.plist $(BINDIR)/CglightCore.xcframework/
+	cd $(BINDIR) && zip -qry CglightCore.xcframework.zip CglightCore.xcframework
+
 webui:
 	curl -L -o webui.zip  https://github.com/hiddify/Yacd-meta/archive/gh-pages.zip 
 	unzip -d ./ -q webui.zip
