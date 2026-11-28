@@ -479,7 +479,9 @@ func setInbound(options *option.Options, hopt *HiddifyOptions) {
 
 	binds := []string{}
 
-	if hopt.AllowConnectionFromLAN {
+	if hopt.EnableTun && hopt.DisableMixedInbound && !hopt.AllowConnectionFromLAN {
+		// cglight C2: no local proxy port next to the TUN
+	} else if hopt.AllowConnectionFromLAN {
 		if ipv6Enable {
 			binds = append(binds, "::")
 		} else {

@@ -8,6 +8,7 @@ package main
 import "C"
 
 import (
+	"github.com/hiddify/hiddify-core/v2/cgsecure"
 	// "os"
 	// "os/signal"
 
@@ -116,6 +117,13 @@ func start(configPath *C.char, disableMemoryLimit bool) *C.char {
 		DisableMemoryLimit:     bool(disableMemoryLimit),
 	})
 	return emptyOrErrorC(err)
+}
+
+// setConfigKey sets the key for configs encrypted at rest (cglight C3).
+//
+//export setConfigKey
+func setConfigKey(key *C.char) *C.char {
+	return emptyOrErrorC(cgsecure.SetKey(C.GoString(key)))
 }
 
 //export stop

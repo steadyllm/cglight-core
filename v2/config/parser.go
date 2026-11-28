@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/hiddify/hiddify-core/v2/cgsecure"
 	"github.com/hiddify/ray2sing/ray2sing"
 	"github.com/sagernet/sing-box/experimental/libbox"
 	"github.com/sagernet/sing-box/option"
@@ -29,7 +30,8 @@ func ReadContent(ctx context.Context, opt *ReadOptions) ([]byte, error) {
 		}
 		opt.Content = string(contentBytes)
 	}
-	return []byte(opt.Content), nil
+	// cglight C3: sealed configs are opened in memory only
+	return cgsecure.Open([]byte(opt.Content))
 }
 
 func ParseConfig(ctx context.Context, opt *ReadOptions, debug bool, configOpt *HiddifyOptions, fullConfig bool) (*option.Options, error) {

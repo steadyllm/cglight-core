@@ -3,6 +3,7 @@ package hcore
 import (
 	"context"
 	"encoding/json"
+	"github.com/hiddify/hiddify-core/v2/cgsecure"
 	"os"
 
 	"github.com/hiddify/hiddify-core/v2/config"
@@ -66,7 +67,11 @@ func Parse(ctx context.Context, in *ParseRequest) (*ParseResponse, error) {
 		}, err
 	}
 	if in.ConfigPath != "" {
-		err = os.WriteFile(in.ConfigPath, config, 0o644)
+		sealed, sealErr := cgsecure.Seal(config) // cglight C3
+		if sealErr != nil {
+			return &ParseResponse{ResponseCode: hcommon.ResponseCode_FAILED, Message: sealErr.Error()}, sealErr
+		}
+		err = os.WriteFile(in.ConfigPath, sealed, 0o600)
 		if err != nil {
 			return &ParseResponse{
 				ResponseCode: hcommon.ResponseCode_FAILED,
@@ -110,6 +115,12 @@ func ChangeHiddifySettings(in *ChangeHiddifySettingsRequest, insert bool) (*Core
 	if in.HiddifySettingsJson == "" {
 		return &CoreInfoResponse{}, nil
 	}
+	// cglight C3: the config key lives in memory only, never in the settings table
+	settingsJson, err := takeConfigKey(in.HiddifySettingsJson)
+	if err != nil {
+		return nil, err
+	}
+	in = &ChangeHiddifySettingsRequest{HiddifySettingsJson: settingsJson}
 	if insert {
 		settings := db.GetTable[hcommon.AppSettings]()
 		settings.UpdateInsert(&hcommon.AppSettings{
@@ -118,7 +129,7 @@ func ChangeHiddifySettings(in *ChangeHiddifySettingsRequest, insert bool) (*Core
 		})
 	}
 
-	err := json.Unmarshal([]byte(in.HiddifySettingsJson), static.HiddifyOptions)
+	err = json.Unmarshal([]byte(in.HiddifySettingsJson), static.HiddifyOptions)
 	if err != nil {
 		return nil, err
 	}
@@ -181,4 +192,32 @@ func removeTunnelIfNeeded(options *option.Options) (tuninb *option.TunInboundOpt
 
 	options.Inbounds = newInbounds
 	return tuninb
+}
+
+// ConfigKeySetting is the settings field the app uses to hand over the config key (cglight C3).
+const ConfigKeySetting = "cglight-config-key"
+
+// takeConfigKey sets the config key when the settings carry one and returns the settings without it.
+func takeConfigKey(settingsJson string) (string, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(settingsJson), &fields); err != nil {
+		return settingsJson, nil // left for the options parser to report
+	}
+	raw, ok := fields[ConfigKeySetting]
+	if !ok {
+		return settingsJson, nil
+	}
+	var key string
+	if err := json.Unmarshal(raw, &key); err != nil {
+		return "", cgsecure.ErrBadKey
+	}
+	if err := cgsecure.SetKey(key); err != nil {
+		return "", err
+	}
+	delete(fields, ConfigKeySetting)
+	out, err := json.Marshal(fields)
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
 }

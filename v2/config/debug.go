@@ -8,6 +8,7 @@ import (
 	"runtime/debug"
 	"time"
 
+	"github.com/hiddify/hiddify-core/v2/cgsecure"
 	"github.com/sagernet/sing-box/option"
 )
 
@@ -22,7 +23,11 @@ func SaveCurrentConfig(ctx context.Context, path string, options option.Options)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(p, []byte(json), 0o644)
+	sealed, err := cgsecure.Seal([]byte(json)) // cglight C3
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(p, sealed, 0o600)
 }
 
 func DeferPanicToError(name string, err func(error)) {

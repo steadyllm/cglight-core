@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"github.com/hiddify/hiddify-core/v2/cgsecure"
 	hcore "github.com/hiddify/hiddify-core/v2/hcore"
 
 	_ "net/http/pprof"
@@ -50,6 +51,12 @@ func Start(configPath string, configContent string) error {
 		ConfigContent: configContent,
 	})
 	return err
+}
+
+// SetConfigKey sets the key for configs encrypted at rest (cglight C3). Call it before Start
+// when the service starts without the app, for example after a reboot. An empty key clears it.
+func SetConfigKey(key string) error {
+	return cgsecure.SetKey(key)
 }
 
 func Stop() error {

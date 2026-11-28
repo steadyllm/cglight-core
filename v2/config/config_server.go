@@ -3,6 +3,7 @@ package config
 import (
 	context "context"
 	"fmt"
+	"github.com/hiddify/hiddify-core/v2/cgsecure"
 	"log"
 	"net"
 	"os"
@@ -33,7 +34,11 @@ func (s *server) ParseConfig(ctx context.Context, in *ParseConfigRequest) (resp 
 	if err != nil {
 		return nil, err
 	}
-	err = os.WriteFile(in.Path, []byte(configStr), 0o644)
+	sealed, err := cgsecure.Seal([]byte(configStr)) // cglight C3
+	if err != nil {
+		return nil, err
+	}
+	err = os.WriteFile(in.Path, sealed, 0o600)
 	if err != nil {
 		return nil, err
 	}

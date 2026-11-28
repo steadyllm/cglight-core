@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/hiddify/hiddify-core/v2/cgsecure"
 	"path/filepath"
 	"time"
 
@@ -34,6 +35,10 @@ func saveLastStartRequest(in *StartRequest) error {
 	if in.ConfigContent == "" && in.ConfigPath == "" {
 		return nil
 	}
+	content, err := cgsecure.SealString(in.ConfigContent) // cglight C3
+	if err != nil {
+		return err
+	}
 	settings := db.GetTable[hcommon.AppSettings]()
 	return settings.UpdateInsert(
 		&hcommon.AppSettings{
@@ -42,7 +47,7 @@ func saveLastStartRequest(in *StartRequest) error {
 		},
 		&hcommon.AppSettings{
 			Id:    "lastStartRequestContent",
-			Value: in.ConfigContent,
+			Value: content,
 		},
 		&hcommon.AppSettings{
 			Id:    "lastStartRequestName",
@@ -69,9 +74,13 @@ func loadLastStartRequestIfNeeded(in *StartRequest) (*StartRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+	content, err := cgsecure.OpenString(lastContent.Value.(string)) // cglight C3
+	if err != nil {
+		return nil, err
+	}
 	return &StartRequest{
 		ConfigPath:    lastPath.Value.(string),
-		ConfigContent: lastContent.Value.(string),
+		ConfigContent: content,
 		ConfigName:    lastName.Value.(string),
 	}, nil
 }
