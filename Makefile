@@ -60,7 +60,7 @@ ios: lib_install
 # cglight：App 用的 Apple 内核，iOS、iOS 模拟器和 macOS 三个切片，模块名 CglightCore。
 apple: lib_install
 	gomobile bind -v -target ios,iossimulator,macos -libname=hiddify-core -tags=$(TAGS),$(IOS_ADD_TAGS) -trimpath -ldflags="$(LDFLAGS)" -o $(BINDIR)/CglightCore.xcframework github.com/sagernet/sing-box/experimental/libbox ./platform/mobile
-	cp Info.plist $(BINDIR)/CglightCore.xcframework/
+	# 不拷上游的静态 Info.plist：它写的是 HiddifyCore.framework，也没有 macOS 切片。直接用 gomobile 生成的。
 	cd $(BINDIR) && zip -qry CglightCore.xcframework.zip CglightCore.xcframework
 
 webui:
