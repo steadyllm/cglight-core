@@ -17,6 +17,7 @@ import (
 	C "github.com/sagernet/sing-box/constant"
 	sdns "github.com/sagernet/sing-box/dns"
 	"github.com/sagernet/sing-box/option"
+	dns "github.com/sagernet/sing-dns"
 	"github.com/sagernet/sing/common/json/badoption"
 	"github.com/sagernet/wireguard-go/hiddify"
 )
@@ -77,6 +78,7 @@ func BuildConfig(ctx context.Context, hopts *HiddifyOptions, inputOpt *ReadOptio
 
 	setExperimental(&options, hopts)
 
+	applyIPv6Mode(hopts)
 	setLog(&options, hopts)
 	setInbound(&options, hopts)
 	staticIPs := make(map[string][]string)
@@ -423,6 +425,30 @@ func setLog(options *option.Options, opt *HiddifyOptions) {
 		DisableColor: true,
 	}
 }
+
+// ipv6Disabled reports whether the user turned IPv6 routing off (the app's
+// "IPv6 路由: 禁用", sent as ipv6-mode=ipv4_only).
+func ipv6Disabled(hopt *HiddifyOptions) bool {
+	return hopt.IPv6Mode == option.DomainStrategy(dns.DomainStrategyUseIPv4)
+}
+
+// applyIPv6Mode makes ipv6-mode=ipv4_only actually keep IPv6 out of the tunnel:
+// DNS left on "as is" answers IPv4 only, so apps never pick an AAAA address the
+// node cannot carry (the TUN also gets no IPv6 address/route, see setInbound).
+func applyIPv6Mode(hopt *HiddifyOptions) {
+	if !ipv6Disabled(hopt) {
+		return
+	}
+	asIs := option.DomainStrategy(dns.DomainStrategyAsIS)
+	ipv4 := option.DomainStrategy(dns.DomainStrategyUseIPv4)
+	if hopt.RemoteDnsDomainStrategy == asIs {
+		hopt.RemoteDnsDomainStrategy = ipv4
+	}
+	if hopt.DirectDnsDomainStrategy == asIs {
+		hopt.DirectDnsDomainStrategy = ipv4
+	}
+}
+
 func isIPv6Supported() bool {
 	if C.IsIos || C.IsDarwin {
 		return true
@@ -437,7 +463,7 @@ func setInbound(options *option.Options, hopt *HiddifyOptions) {
 	// } else {
 	// 	inboundDomainStrategy = opt.IPv6Mode
 	// }
-	ipv6Enable := isIPv6Supported()
+	ipv6Enable := isIPv6Supported() && !ipv6Disabled(hopt)
 	if hopt.EnableTun {
 
 		opts := option.TunInboundOptions{
